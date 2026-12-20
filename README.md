@@ -1,0 +1,111 @@
+# gogenzod
+
+`gogenzod` génère des schémas [Zod 4](https://zod.dev) en TypeScript à partir des `struct` d'un package Go.
+L'analyse est statique (`go/packages` et `go/types`) : le code analysé n'est jamais exécuté.
+
+## Utilisation
+
+```sh
+go build -o bin/gogenzod .
+./bin/gogenzod --ts 6 --output ./ts/types ./api
+```
+
+Un package est désigné par un dossier (`./api`, `./api/...` avec ses sous-packages) ou par un chemin
+d'import Go. Plusieurs packages peuvent être donnés.
+
+| Option | Rôle | Défaut |
+|---|---|---|
+| `-o`, `--output` | dossier des fichiers générés | obligatoire |
+| `--ts` | version de TypeScript visée (seule la 6 est acceptée) | `6` |
+
+## Ce qui est généré
+
+- Les `struct` exportées des packages demandés, et tous les types qu'elles référencent, y compris ceux
+  d'autres packages et d'autres modules.
+- Un fichier `.ts` par package Go, plus un `index.ts` (`export * as <package>`).
+- Pour chaque type : le schéma, le type TypeScript et une fonction qui valide une donnée.
+
+```ts
+export const UserSchema = z.object({
+  id: z.int(),
+});
+export type User = z.infer<typeof UserSchema>;
+export function parseUser(data: unknown): User {
+  return UserSchema.parse(data);
+}
+```
+
+`parseUser` lève une `ZodError` si la donnée n'est pas valide.
+
+Les fichiers existants du dossier de sortie ne sont pas supprimés : après le renommage d'un package,
+l'ancien fichier est à effacer à la main.
+
+## Correspondance des types
+
+Les schémas décrivent le JSON produit par `encoding/json` (tags `json`, `omitempty`, `omitzero`,
+`string`, structs embarquées).
+
+| Go | Zod 4 |
+|---|---|
+| `string`, `bool`, `float*` | `z.string()`, `z.boolean()`, `z.number()` |
+| `int*`, `uint*` | `z.int()`, `z.int().nonnegative()` |
+| pointeur | `.nullable()` |
+| `omitempty`, `omitzero` | `.optional()` |
+| slice, tableau | `z.array()`, `.length(n)` pour un tableau |
+| `[]byte` | `z.base64()` |
+| map | `z.record()`, `z.partialRecord()` si la clé est un enum |
+| type avec constantes exportées | `z.enum()` (chaînes) ou `z.literal()` (nombres) |
+| `time.Time`, `time.Duration` | `z.iso.datetime({ offset: true })`, `z.int()` |
+| UUID (google, gofrs), `decimal.Decimal` | `z.guid()`, `z.string()` |
+| `MarshalText` | `z.string()` |
+| `MarshalJSON` | le type passé à `json.Marshal`, sinon `z.unknown()` |
+| `any`, interface, `json.RawMessage` | `z.unknown()` |
+| type générique `Page[User]` | schéma `PageUserSchema` |
+
+Les commentaires Go des types et des champs deviennent des commentaires JSDoc.
+
+## `MarshalJSON` personnalisé
+
+La forme du JSON est lue dans le code de la méthode : c'est le type de la valeur passée à `json.Marshal`
+(struct temporaire, type `alias`, champ, etc.).
+
+```go
+func (h History) MarshalJSON() ([]byte, error) {
+	tmp := struct {
+		Epoch int64 `json:"epoch"`
+	}{Epoch: h.At.Unix()}
+	return json.Marshal(tmp) // Le schéma contient "epoch".
+}
+```
+
+La déduction échoue, avec un avertissement, si la méthode construit le JSON autrement ou si ses
+`return` encodent des types différents.
+
+Avec un receveur pointeur (`func (h *History) MarshalJSON`), `encoding/json` n'appelle pas la méthode
+pour une valeur non adressable (`json.Marshal(h)`, valeur d'une map). Le schéma suppose qu'elle est
+appelée, et un avertissement le rappelle. Un receveur valeur évite ce piège.
+
+## Limites connues
+
+- **Valeur zéro des enums** : un champ non renseigné vaut `""` ou `0` en Go. S'il n'existe pas de
+  constante pour cette valeur, le schéma la refuse.
+- **Grands entiers** : `z.int()` refuse les valeurs au-delà de 2^53, que JavaScript ne représente pas
+  exactement.
+- **Drapeaux binaires** : une combinaison de constantes (`FlagA | FlagB`) est refusée.
+- **Imports** : ils sont écrits sans extension (`./common`), ce qui convient à un bundler
+  (`"moduleResolution": "bundler"`), mais pas à Node en ESM (`nodenext`).
+- Les tags `validate` ne sont pas encore traduits.
+
+## Développement
+
+```sh
+go test ./...
+golangci-lint run ./...
+```
+
+Le module d'essai est dans `testdata/fixture`, la sortie attendue dans `testdata/golden`. Après un
+changement volontaire de la sortie :
+
+```sh
+go test ./internal/generator -update
+```

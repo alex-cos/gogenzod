@@ -1,0 +1,67 @@
+// Package cli implements the gogenzod command line.
+package cli
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/alex-cos/gogenzod/internal/analyzer"
+	"github.com/alex-cos/gogenzod/internal/generator"
+)
+
+// New returns the root command.
+func New(version string) *cobra.Command {
+	var output, tsVersion string
+
+	cmd := &cobra.Command{
+		Use:   "gogenzod [flags] <package>...",
+		Short: "Generate TypeScript Zod 4 schemas from Go structs",
+		Long: "gogenzod generates a TypeScript file per Go package, holding the Zod 4 schemas of the\n" +
+			"exported structs of the given packages and of every type they reference.\n\n" +
+			"A package is a directory (./api, ./api/...) or a Go import path.",
+		Example:      "  gogenzod --ts 6 --output ./ts/types ./api",
+		Version:      version,
+		Args:         cobra.MinimumNArgs(1),
+		SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return run(cmd, args, output, tsVersion)
+		},
+	}
+	cmd.Flags().StringVarP(&output, "output", "o", "", "directory of the generated files (required)")
+	cmd.Flags().StringVar(&tsVersion, "ts", "6", "targeted TypeScript version")
+	if err := cmd.MarkFlagRequired("output"); err != nil {
+		panic(err) // The flag is declared above.
+	}
+	return cmd
+}
+
+func run(cmd *cobra.Command, patterns []string, output, tsVersion string) error {
+	version, err := generator.ParseTSVersion(tsVersion)
+	if err != nil {
+		return err
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("working directory: %w", err)
+	}
+
+	analysis, err := analyzer.Analyze(cmd.Context(), dir, patterns)
+	if err != nil {
+		return err
+	}
+	out, err := generator.Generate(analysis.Decls, version)
+	if err != nil {
+		return err
+	}
+	if err := generator.Write(output, out.Files); err != nil {
+		return err
+	}
+
+	for _, w := range append(analysis.Warnings, out.Warnings...) {
+		cmd.PrintErrln("warning:", w)
+	}
+	cmd.PrintErrf("%d types written to %d files in %s\n", len(analysis.Decls), len(out.Files), output)
+	return nil
+}
