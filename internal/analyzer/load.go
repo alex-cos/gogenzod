@@ -31,18 +31,29 @@ type packageIndex map[string]*packages.Package
 //
 // A pattern is either a directory ("./api", "./api/...") or a Go import path.
 // Relative paths and import paths are resolved from dir.
-func Analyze(ctx context.Context, dir string, patterns []string) (*Result, error) {
+//
+// The types matching one of the exclude patterns are not generated: the values of these types
+// are described as unknown.
+func Analyze(ctx context.Context, dir string, patterns []string, exclude ...string) (*Result, error) {
+	excluded, err := newExclusions(exclude)
+	if err != nil {
+		return nil, err
+	}
 	roots, all, err := load(ctx, dir, patterns)
 	if err != nil {
 		return nil, err
 	}
 
 	a := newAnalyzer(all)
+	a.excluded = excluded
 	for _, pkg := range roots {
 		a.addPackage(pkg)
 	}
 	if len(a.decls) == 0 {
 		return nil, fmt.Errorf("no exported struct found in %s", strings.Join(patterns, " "))
+	}
+	for _, p := range excluded.unused() {
+		a.warnf("exclusion %q matches no type found in the analyzed packages", p)
 	}
 	return a.result(), nil
 }
@@ -126,7 +137,7 @@ func (a *analyzer) addPackage(pkg *packages.Package) {
 			continue
 		}
 		named, ok := types.Unalias(obj.Type()).(*types.Named)
-		if !ok {
+		if !ok || a.excluded.match(named) {
 			continue
 		}
 		if _, isStruct := named.Underlying().(*types.Struct); !isStruct {

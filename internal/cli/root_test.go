@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -52,4 +53,19 @@ func TestCommandErrors(t *testing.T) {
 			assert.Error(t, err)
 		})
 	}
+}
+
+func TestCommandExclude(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+
+	out, err := execute(t.Context(), "--output", dir, "--exclude", "Status,Node", "-x", "money.*", api)
+
+	require.NoError(t, err, out)
+	content, err := os.ReadFile(filepath.Join(dir, "api.ts"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(content), "StatusSchema")
+	assert.NotContains(t, string(content), "const NodeSchema ")
+	assert.Contains(t, string(content), "status: z.unknown(),")
+	assert.NoFileExists(t, filepath.Join(dir, "money.ts"))
 }

@@ -35,6 +35,7 @@ type analyzer struct {
 	decls    map[string]*model.Decl
 	warnings map[string]bool
 	inlining map[types.Type]bool // Local types and marshalers being described, to end recursions.
+	excluded *exclusions
 }
 
 func newAnalyzer(pkgs map[string]*packages.Package) *analyzer {
@@ -135,8 +136,8 @@ func (a *analyzer) mapType(t *types.Map, where string) *model.Type {
 	case isBasic && basic.Info()&types.IsString != 0:
 		// encoding/json uses string keys as they are, whatever their methods.
 		key = &model.Type{Kind: model.String}
-		if named, ok := keyType.(*types.Named); ok && !hasMarshaler(named, "MarshalJSON") &&
-			!hasMarshaler(named, "MarshalText") {
+		if named, ok := keyType.(*types.Named); ok && !a.excluded.match(named) &&
+			!hasMarshaler(named, "MarshalJSON") && !hasMarshaler(named, "MarshalText") {
 			key = a.typeOf(named, where)
 		}
 	case isBasic && basic.Info()&types.IsInteger != 0, hasMarshaler(keyType, "MarshalText"):
@@ -156,6 +157,9 @@ func (a *analyzer) mapType(t *types.Map, where string) *model.Type {
 func (a *analyzer) namedType(t *types.Named, where string) *model.Type {
 	obj := t.Obj()
 	if obj.Pkg() == nil { // Predeclared types such as error and comparable.
+		return &model.Type{Kind: model.Unknown}
+	}
+	if a.excluded.match(t) {
 		return &model.Type{Kind: model.Unknown}
 	}
 	if kind, ok := wellKnown[obj.Pkg().Path()+"."+obj.Name()]; ok {

@@ -17,6 +17,24 @@ d'import Go. Plusieurs packages peuvent être donnés.
 |---|---|---|
 | `-o`, `--output` | dossier des fichiers générés | obligatoire |
 | `--ts` | version de TypeScript visée (seule la 6 est acceptée) | `6` |
+| `-x`, `--exclude` | types à ne pas générer | aucun |
+
+## Exclure des types
+
+```sh
+gogenzod --output ./ts/types --exclude "History,com.Status,*DTO" ./api
+```
+
+Les noms sont séparés par des virgules, et l'option peut être répétée. Un type se désigne par son nom
+(`History`), précédé au besoin de son package (`com.History`) ou de son chemin d'import
+(`example.com/com.History`). Les jokers `*` et `?` sont acceptés.
+
+- Aucun schéma n'est généré pour un type exclu, ni pour les types qu'il est seul à référencer.
+- Un champ de ce type est conservé, avec `z.unknown()`.
+- Les champs d'une struct embarquée exclue restent dans la struct qui l'embarque : ils font partie de
+  son JSON.
+- Exclure un type générique (`Page`) exclut toutes ses instanciations.
+- Un nom qui ne correspond à aucun type est signalé par un avertissement.
 
 ## Ce qui est généré
 

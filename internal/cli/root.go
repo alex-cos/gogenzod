@@ -14,6 +14,7 @@ import (
 // New returns the root command.
 func New(version string) *cobra.Command {
 	var output, tsVersion string
+	var exclude []string
 
 	cmd := &cobra.Command{
 		Use:   "gogenzod [flags] <package>...",
@@ -21,23 +22,27 @@ func New(version string) *cobra.Command {
 		Long: "gogenzod generates a TypeScript file per Go package, holding the Zod 4 schemas of the\n" +
 			"exported structs of the given packages and of every type they reference.\n\n" +
 			"A package is a directory (./api, ./api/...) or a Go import path.",
-		Example:      "  gogenzod --ts 6 --output ./ts/types ./api",
+		Example: "  gogenzod --ts 6 --output ./ts/types ./api\n" +
+			"  gogenzod --output ./ts/types --exclude \"History,*DTO\" ./api",
 		Version:      version,
 		Args:         cobra.MinimumNArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return run(cmd, args, output, tsVersion)
+			return run(cmd, args, output, tsVersion, exclude)
 		},
 	}
 	cmd.Flags().StringVarP(&output, "output", "o", "", "directory of the generated files (required)")
 	cmd.Flags().StringVar(&tsVersion, "ts", "6", "targeted TypeScript version")
+	cmd.Flags().StringSliceVarP(&exclude, "exclude", "x", nil,
+		"types not to generate: Name, package.Name or import/path.Name, with * wildcards\n"+
+			"(comma separated, repeatable)")
 	if err := cmd.MarkFlagRequired("output"); err != nil {
 		panic(err) // The flag is declared above.
 	}
 	return cmd
 }
 
-func run(cmd *cobra.Command, patterns []string, output, tsVersion string) error {
+func run(cmd *cobra.Command, patterns []string, output, tsVersion string, exclude []string) error {
 	version, err := generator.ParseTSVersion(tsVersion)
 	if err != nil {
 		return err
@@ -47,7 +52,7 @@ func run(cmd *cobra.Command, patterns []string, output, tsVersion string) error 
 		return fmt.Errorf("working directory: %w", err)
 	}
 
-	analysis, err := analyzer.Analyze(cmd.Context(), dir, patterns)
+	analysis, err := analyzer.Analyze(cmd.Context(), dir, patterns, exclude...)
 	if err != nil {
 		return err
 	}
