@@ -19,6 +19,7 @@ import path. Several packages can be given.
 | `-o`, `--output` | directory of the generated files | required (option or file) |
 | `--ts` | targeted TypeScript version (only 6 is accepted) | `6` |
 | `-x`, `--exclude` | types not to generate | none |
+| `-m`, `--map` | schema imposed on a type | none |
 | `--no-validate` | ignore the `validate` tags | off |
 
 ## Configuration file
@@ -35,12 +36,15 @@ ts: 6
 exclude:
   - History
   - "*DTO"
+map:
+  com.Money: z.string()
 no-validate: false
 ```
 
 - Relative paths of the file start from **its** directory, those of the command line from the current one.
 - The command line has priority: packages given as arguments, or an option, replace the value of the
   file. `--exclude` replaces the whole list, and `--no-validate=false` cancels `no-validate: true`.
+  `--map` is the exception: its entries are added to those of the file, replacing those of the same type.
 - An unknown key is an error, so that a typo does not go unnoticed.
 - In YAML, a pattern starting with `*` must be quoted.
 
@@ -60,6 +64,31 @@ Names are separated by commas, and the option can be repeated. A type is designa
   JSON.
 - Excluding a generic type (`Page`) excludes all its instantiations.
 - A name which matches no type is reported by a warning.
+
+## Imposing a schema
+
+```sh
+gogenzod --output ./ts/types --map "com.Money=z.string()" --map "time.Time=z.coerce.date()" ./api
+```
+
+The schema of a type can be written by hand, in TypeScript. This is useful when a `MarshalJSON` method
+cannot be read and gives `z.unknown()`. Types are designated as for `--exclude`, wildcards included.
+
+- The expression is copied as is into the file of the type's package, with its TypeScript type and
+  `parse` function: `export const MoneySchema = z.string();`. Fields of this type reference it.
+- It may only use `z`. It is not checked by `gogenzod`: the TypeScript compiler reports its errors.
+- A mapping replaces the definition of the type, including for well known types such as `time.Time`,
+  and takes precedence over `--exclude`.
+- Pointers, nil slices and `omitempty` still add `.nullable()` and `.optional()` around the schema. The
+  other `validate` rules of a field of a mapped type are ignored, with a warning.
+- A mapping of a string type also applies to map keys: the expression must then accept a string.
+- A type alias is designated by the type it stands for.
+- If several patterns designate a type, one without wildcard wins, then the longest.
+- `--map` is repeatable, one type at a time: commas belong to the expression.
+
+Quote the whole argument. With Windows PowerShell, write strings with single quotes inside the
+expression (`"Color=z.enum(['red','blue'])"`): double quotes are lost. In YAML, quote an expression
+holding `: ` or braces (`"z.object({ value: z.int() })"`).
 
 ## What is generated
 

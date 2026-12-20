@@ -17,11 +17,12 @@ const DefaultFile = "gogenzod.yaml"
 
 // Config holds the settings of a generation. Its relative paths are resolved from Dir.
 type Config struct {
-	Packages   []string `yaml:"packages"`
-	Output     string   `yaml:"output"`
-	TS         string   `yaml:"ts"`
-	Exclude    []string `yaml:"exclude"`
-	NoValidate bool     `yaml:"no-validate"`
+	Packages   []string          `yaml:"packages"`
+	Output     string            `yaml:"output"`
+	TS         string            `yaml:"ts"`
+	Exclude    []string          `yaml:"exclude"`
+	Map        map[string]string `yaml:"map"`
+	NoValidate bool              `yaml:"no-validate"`
 
 	Dir string `yaml:"-"` // Directory of the file.
 }

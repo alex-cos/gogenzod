@@ -118,3 +118,27 @@ func TestConfigErrors(t *testing.T) {
 	_, err := execute(t.Context(), "-c", "missing.yaml")
 	assert.ErrorContains(t, err, "read configuration")
 }
+
+func TestConfigMap(t *testing.T) {
+	t.Parallel()
+	dir := project(t, `packages: [./api]
+output: ts
+map:
+  Status: z.string().min(1)
+  Secret: "z.object({ a: z.string() })"
+`)
+
+	out, err := execute(t.Context(), "-c", filepath.Join(dir, "gogenzod.yaml"),
+		"--map", "api.Status=z.never()", "-m", `Secret=z.enum(["a", "b"])`)
+
+	require.NoError(t, err, out)
+	ts := read(t, filepath.Join(dir, "ts", "api.ts"))
+	// "Status" and "api.Status" are two patterns: the most precise one, the longest, wins.
+	assert.Contains(t, ts, "export const StatusSchema = z.never();")
+	assert.Contains(t, ts, `export const SecretSchema = z.enum(["a", "b"]);`, "a flag replaces the file")
+
+	for _, arg := range []string{"Status", "=z.string()"} {
+		_, err = execute(t.Context(), "-c", filepath.Join(dir, "gogenzod.yaml"), "--map", arg)
+		assert.ErrorContains(t, err, "invalid mapping", arg)
+	}
+}

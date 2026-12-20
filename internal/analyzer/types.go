@@ -35,7 +35,8 @@ type analyzer struct {
 	decls    map[string]*model.Decl
 	warnings map[string]bool
 	inlining map[types.Type]bool // Local types and marshalers being described, to end recursions.
-	excluded *exclusions
+	excluded *typePatterns
+	mapped   *mappings
 
 	noValidate bool
 }
@@ -138,8 +139,7 @@ func (a *analyzer) mapType(t *types.Map, where string) *model.Type {
 	case isBasic && basic.Info()&types.IsString != 0:
 		// encoding/json uses string keys as they are, whatever their methods.
 		key = &model.Type{Kind: model.String}
-		if named, ok := keyType.(*types.Named); ok && !a.excluded.match(named) &&
-			!hasMarshaler(named, "MarshalJSON") && !hasMarshaler(named, "MarshalText") {
+		if named, ok := keyType.(*types.Named); ok && a.describesKey(named) {
 			key = a.typeOf(named, where)
 		}
 	case isBasic && basic.Info()&types.IsInteger != 0, hasMarshaler(keyType, "MarshalText"):
@@ -156,12 +156,24 @@ func (a *analyzer) mapType(t *types.Map, where string) *model.Type {
 	return &model.Type{Kind: model.Record, Key: key, Elem: elem, Nullable: true}
 }
 
+// describesKey reports whether a string type used as a map key keeps its schema, imposed or not.
+// An excluded type is described as unknown, which a key cannot be: it is then z.string().
+func (a *analyzer) describesKey(t *types.Named) bool {
+	_, excluded := a.excluded.match(t)
+	_, mapped := a.mapped.match(t)
+	return (mapped || !excluded) && !hasMarshaler(t, "MarshalJSON") && !hasMarshaler(t, "MarshalText")
+}
+
 func (a *analyzer) namedType(t *types.Named, where string) *model.Type {
 	obj := t.Obj()
 	if obj.Pkg() == nil { // Predeclared types such as error and comparable.
 		return &model.Type{Kind: model.Unknown}
 	}
-	if a.excluded.match(t) {
+	_, excluded := a.excluded.match(t)
+	if expr, ok := a.mapped.match(t); ok {
+		return a.mappedRef(t, expr)
+	}
+	if excluded {
 		return &model.Type{Kind: model.Unknown}
 	}
 	if kind, ok := wellKnown[obj.Pkg().Path()+"."+obj.Name()]; ok {

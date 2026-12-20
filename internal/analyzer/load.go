@@ -32,6 +32,8 @@ type Options struct {
 	// Exclude lists patterns of types which are not generated: the values of these types
 	// are described as unknown.
 	Exclude []string
+	// Map imposes a schema, written in TypeScript, on the types matching a pattern.
+	Map map[string]string
 	// NoValidate ignores the "validate" tags: only the JSON form of the types is described.
 	NoValidate bool
 }
@@ -41,7 +43,11 @@ type Options struct {
 // A pattern is either a directory ("./api", "./api/...") or a Go import path.
 // Relative paths and import paths are resolved from dir.
 func Analyze(ctx context.Context, dir string, patterns []string, opts Options) (*Result, error) {
-	excluded, err := newExclusions(opts.Exclude)
+	excluded, err := newTypePatterns("exclusion", opts.Exclude)
+	if err != nil {
+		return nil, err
+	}
+	mapped, err := newMappings(opts.Map)
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +58,7 @@ func Analyze(ctx context.Context, dir string, patterns []string, opts Options) (
 
 	a := newAnalyzer(all)
 	a.excluded = excluded
+	a.mapped = mapped
 	a.noValidate = opts.NoValidate
 	for _, pkg := range roots {
 		a.addPackage(pkg)
@@ -61,6 +68,9 @@ func Analyze(ctx context.Context, dir string, patterns []string, opts Options) (
 	}
 	for _, p := range excluded.unused() {
 		a.warnf("exclusion %q matches no type found in the analyzed packages", p)
+	}
+	for _, p := range mapped.patterns.unused() {
+		a.warnf("mapping %q matches no type found in the analyzed packages", p)
 	}
 	return a.result(), nil
 }
@@ -144,7 +154,13 @@ func (a *analyzer) addPackage(pkg *packages.Package) {
 			continue
 		}
 		named, ok := types.Unalias(obj.Type()).(*types.Named)
-		if !ok || a.excluded.match(named) {
+		if !ok {
+			continue
+		}
+		// An imposed schema takes precedence over an exclusion, and over the definition of the type.
+		_, excluded := a.excluded.match(named)
+		_, mapped := a.mapped.match(named)
+		if excluded && !mapped {
 			continue
 		}
 		if _, isStruct := named.Underlying().(*types.Struct); !isStruct {
@@ -155,7 +171,7 @@ func (a *analyzer) addPackage(pkg *packages.Package) {
 				pkg.PkgPath, name)
 			continue
 		}
-		custom := hasMarshaler(named, "MarshalJSON") || hasMarshaler(named, "MarshalText")
+		custom := !mapped && (hasMarshaler(named, "MarshalJSON") || hasMarshaler(named, "MarshalText"))
 		if custom && (!hasMarshaler(named, "MarshalJSON") || a.marshaledType(named) == nil) {
 			if _, known := wellKnown[pkg.PkgPath+"."+name]; !known {
 				a.warnf("%s.%s: type with a custom marshaler whose JSON form cannot be deduced, "+

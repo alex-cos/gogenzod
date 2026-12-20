@@ -22,6 +22,7 @@ const (
 	Object               // struct with Fields
 	Ref                  // reference to a Decl
 	Union                // one of Alternatives
+	Custom               // whatever the schema written in Expr accepts
 )
 
 // Op is a constraint on a value.
@@ -65,6 +66,7 @@ type Type struct {
 	Values   []string // Enum (raw strings) and Literal (number and boolean literals).
 	Fields   []Field  // Object.
 	Ref      string   // Ref: the ID of the target Decl.
+	Expr     string   // Custom: a TypeScript expression building a Zod schema.
 
 	Format       string  // String: a format such as "email".
 	Checks       []Check // Constraints, all of which apply.

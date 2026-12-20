@@ -125,6 +125,8 @@ func (r *renderer) expr(t *model.Type, from *entry, pad string, lazy bool) strin
 			members[i] = r.expr(a, from, pad, lazy)
 		}
 		res = union(members)
+	case model.Custom:
+		res = t.Expr
 	case model.Enum:
 		values := make([]string, len(t.Values))
 		for i, v := range t.Values {
@@ -176,9 +178,10 @@ func (r *renderer) ref(target, from *entry, lazy bool) string {
 }
 
 // isPartial reports whether a record is keyed by an enum: z.record would then require every key,
-// while a Go map may hold only some of them.
+// while a Go map may hold only some of them. An imposed schema may be an enum too.
 func (r *renderer) isPartial(t *model.Type) bool {
-	return r.kindOf(t.Key) == model.Enum
+	kind := r.kindOf(t.Key)
+	return kind == model.Enum || kind == model.Custom
 }
 
 func (r *renderer) record(t *model.Type, from *entry, pad string, lazy bool) string {

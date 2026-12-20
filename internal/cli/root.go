@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -29,6 +31,7 @@ type flags struct {
 	config    string
 	output    string
 	tsVersion string
+	mappings  []string
 	options   analyzer.Options
 }
 
@@ -47,6 +50,7 @@ func New(version string) *cobra.Command {
 			"has priority over it.",
 		Example: "  gogenzod --ts 6 --output ./ts/types ./api\n" +
 			"  gogenzod --output ./ts/types --exclude \"History,*DTO\" ./api\n" +
+			"  gogenzod --output ./ts/types --map \"com.Money=z.string()\" ./api\n" +
 			"  gogenzod --config ./web/" + config.DefaultFile,
 		Version:      version,
 		SilenceUsage: true,
@@ -65,6 +69,10 @@ func New(version string) *cobra.Command {
 	cmd.Flags().StringSliceVarP(&f.options.Exclude, "exclude", "x", nil,
 		"types not to generate: Name, package.Name or import/path.Name, with * wildcards\n"+
 			"(comma separated, repeatable)")
+	// Not a StringSlice: a schema may hold commas.
+	cmd.Flags().StringArrayVarP(&f.mappings, "map", "m", nil,
+		"schema imposed on a type, as \"Type=expression\", such as \"com.Money=z.string()\"\n"+
+			"(repeatable)")
 	cmd.Flags().BoolVar(&f.options.NoValidate, "no-validate", false,
 		"ignore the validate tags: the schemas only describe the JSON written by Go")
 	return cmd
@@ -119,6 +127,10 @@ func resolve(cmd *cobra.Command, args []string, f *flags) (*settings, error) {
 		s.options.NoValidate = cfg.NoValidate
 	}
 
+	if s.options.Map, err = mergeMappings(cfg.Map, f.mappings); err != nil {
+		return nil, err
+	}
+
 	switch {
 	case len(s.patterns) == 0:
 		return nil, errors.New("no package: give one as argument or in the configuration file")
@@ -126,6 +138,21 @@ func resolve(cmd *cobra.Command, args []string, f *flags) (*settings, error) {
 		return nil, errors.New("no output directory: use --output or the configuration file")
 	}
 	return s, nil
+}
+
+// mergeMappings adds the mappings of the command line to those of the file, replacing the ones
+// of the same type.
+func mergeMappings(file map[string]string, args []string) (map[string]string, error) {
+	res := map[string]string{}
+	maps.Copy(res, file)
+	for _, arg := range args {
+		pattern, expr, ok := strings.Cut(arg, "=")
+		if !ok || strings.TrimSpace(pattern) == "" {
+			return nil, fmt.Errorf("invalid mapping %q: expected \"Type=expression\"", arg)
+		}
+		res[strings.TrimSpace(pattern)] = expr
+	}
+	return res, nil
 }
 
 func run(cmd *cobra.Command, s *settings) error {
