@@ -1,30 +1,30 @@
 # gogenzod
 
-`gogenzod` génère des schémas [Zod 4](https://zod.dev) en TypeScript à partir des `struct` d'un package Go.
-L'analyse est statique (`go/packages` et `go/types`) : le code analysé n'est jamais exécuté.
+`gogenzod` generates [Zod 4](https://zod.dev) schemas in TypeScript from the `struct` types of a Go package.
+The analysis is static (`go/packages` and `go/types`): the analyzed code is never executed.
 
-## Utilisation
+## Usage
 
 ```sh
 go build -o bin/gogenzod .
 ./bin/gogenzod --ts 6 --output ./ts/types ./api
 ```
 
-Un package est désigné par un dossier (`./api`, `./api/...` avec ses sous-packages) ou par un chemin
-d'import Go. Plusieurs packages peuvent être donnés.
+A package is designated by a directory (`./api`, or `./api/...` to include its subpackages) or by a Go
+import path. Several packages can be given.
 
-| Option | Rôle | Défaut |
+| Option | Purpose | Default |
 |---|---|---|
-| `-c`, `--config` | fichier de configuration | `gogenzod.yaml`, s'il existe |
-| `-o`, `--output` | dossier des fichiers générés | obligatoire (option ou fichier) |
-| `--ts` | version de TypeScript visée (seule la 6 est acceptée) | `6` |
-| `-x`, `--exclude` | types à ne pas générer | aucun |
-| `--no-validate` | ignorer les tags `validate` | désactivé |
+| `-c`, `--config` | configuration file | `gogenzod.yaml`, if present |
+| `-o`, `--output` | directory of the generated files | required (option or file) |
+| `--ts` | targeted TypeScript version (only 6 is accepted) | `6` |
+| `-x`, `--exclude` | types not to generate | none |
+| `--no-validate` | ignore the `validate` tags | off |
 
-## Fichier de configuration
+## Configuration file
 
-Les réglages peuvent être écrits dans `gogenzod.yaml`. La commande `gogenzod`, sans argument, le lit
-alors dans le dossier courant ; `--config` désigne un autre fichier.
+The settings can be written in `gogenzod.yaml`. The `gogenzod` command, without argument, then reads it
+from the current directory; `--config` designates another file.
 
 ```yaml
 # gogenzod.yaml
@@ -38,35 +38,35 @@ exclude:
 no-validate: false
 ```
 
-- Les chemins relatifs du fichier partent de **son** dossier, ceux de la ligne de commande du dossier courant.
-- La ligne de commande a priorité : des packages en argument ou une option remplacent la valeur du
-  fichier. `--exclude` remplace toute la liste, et `--no-validate=false` annule `no-validate: true`.
-- Une clé inconnue est une erreur, pour qu'une faute de frappe ne passe pas inaperçue.
-- En YAML, un motif qui commence par `*` doit être entre guillemets.
+- Relative paths of the file start from **its** directory, those of the command line from the current one.
+- The command line has priority: packages given as arguments, or an option, replace the value of the
+  file. `--exclude` replaces the whole list, and `--no-validate=false` cancels `no-validate: true`.
+- An unknown key is an error, so that a typo does not go unnoticed.
+- In YAML, a pattern starting with `*` must be quoted.
 
-## Exclure des types
+## Excluding types
 
 ```sh
 gogenzod --output ./ts/types --exclude "History,com.Status,*DTO" ./api
 ```
 
-Les noms sont séparés par des virgules, et l'option peut être répétée. Un type se désigne par son nom
-(`History`), précédé au besoin de son package (`com.History`) ou de son chemin d'import
-(`example.com/com.History`). Les jokers `*` et `?` sont acceptés.
+Names are separated by commas, and the option can be repeated. A type is designated by its name
+(`History`), preceded if needed by its package (`com.History`) or its import path
+(`example.com/com.History`). The `*` and `?` wildcards are accepted.
 
-- Aucun schéma n'est généré pour un type exclu, ni pour les types qu'il est seul à référencer.
-- Un champ de ce type est conservé, avec `z.unknown()`.
-- Les champs d'une struct embarquée exclue restent dans la struct qui l'embarque : ils font partie de
-  son JSON.
-- Exclure un type générique (`Page`) exclut toutes ses instanciations.
-- Un nom qui ne correspond à aucun type est signalé par un avertissement.
+- No schema is generated for an excluded type, nor for the types which only it references.
+- A field of this type is kept, as `z.unknown()`.
+- The fields of an excluded embedded struct stay in the struct which embeds it: they are part of its
+  JSON.
+- Excluding a generic type (`Page`) excludes all its instantiations.
+- A name which matches no type is reported by a warning.
 
-## Ce qui est généré
+## What is generated
 
-- Les `struct` exportées des packages demandés, et tous les types qu'elles référencent, y compris ceux
-  d'autres packages et d'autres modules.
-- Un fichier `.ts` par package Go, plus un `index.ts` (`export * as <package>`).
-- Pour chaque type : le schéma, le type TypeScript et une fonction qui valide une donnée.
+- The exported `struct` types of the requested packages, and every type they reference, including those
+  of other packages and other modules.
+- One `.ts` file per Go package, plus an `index.ts` (`export * as <package>`).
+- For each type: the schema, the TypeScript type and a function which validates a value.
 
 ```ts
 export const UserSchema = z.object({
@@ -78,107 +78,106 @@ export function parseUser(data: unknown): User {
 }
 ```
 
-`parseUser` lève une `ZodError` si la donnée n'est pas valide.
+`parseUser` throws a `ZodError` if the value is not valid.
 
-Les fichiers existants du dossier de sortie ne sont pas supprimés : après le renommage d'un package,
-l'ancien fichier est à effacer à la main.
+The existing files of the output directory are not deleted: after a package is renamed, the old file
+has to be removed by hand.
 
-## Correspondance des types
+## Type mapping
 
-Les schémas décrivent le JSON produit par `encoding/json` (tags `json`, `omitempty`, `omitzero`,
-`string`, structs embarquées).
+The schemas describe the JSON written by `encoding/json` (`json` tags, `omitempty`, `omitzero`,
+`string`, embedded structs).
 
 | Go | Zod 4 |
 |---|---|
 | `string`, `bool`, `float*` | `z.string()`, `z.boolean()`, `z.number()` |
 | `int*`, `uint*` | `z.int()`, `z.int().nonnegative()` |
-| pointeur | `.nullable()` |
+| pointer | `.nullable()` |
 | `omitempty`, `omitzero` | `.optional()` |
-| slice, tableau | `z.array()`, `.length(n)` pour un tableau |
+| slice, array | `z.array()`, with `.length(n)` for an array |
 | `[]byte` | `z.base64()` |
-| map | `z.record()`, `z.partialRecord()` si la clé est un enum |
-| type avec constantes exportées | `z.enum()` (chaînes) ou `z.literal()` (nombres) |
+| map | `z.record()`, or `z.partialRecord()` if the key is an enum |
+| type with exported constants | `z.enum()` (strings) or `z.literal()` (numbers) |
 | `time.Time`, `time.Duration` | `z.iso.datetime({ offset: true })`, `z.int()` |
 | UUID (google, gofrs), `decimal.Decimal` | `z.guid()`, `z.string()` |
 | `MarshalText` | `z.string()` |
-| `MarshalJSON` | le type passé à `json.Marshal`, sinon `z.unknown()` |
+| `MarshalJSON` | the type given to `json.Marshal`, otherwise `z.unknown()` |
 | `any`, interface, `json.RawMessage` | `z.unknown()` |
-| type générique `Page[User]` | schéma `PageUserSchema` |
+| generic type `Page[User]` | `PageUserSchema` schema |
 
-Les commentaires Go des types et des champs deviennent des commentaires JSDoc.
+The Go comments of types and fields become JSDoc comments.
 
-## `MarshalJSON` personnalisé
+## Custom `MarshalJSON`
 
-La forme du JSON est lue dans le code de la méthode : c'est le type de la valeur passée à `json.Marshal`
-(struct temporaire, type `alias`, champ, etc.).
+The form of the JSON is read from the code of the method: it is the type of the value given to
+`json.Marshal` (temporary struct, `alias` type, field, etc.).
 
 ```go
 func (h History) MarshalJSON() ([]byte, error) {
 	tmp := struct {
 		Epoch int64 `json:"epoch"`
 	}{Epoch: h.At.Unix()}
-	return json.Marshal(tmp) // Le schéma contient "epoch".
+	return json.Marshal(tmp) // The schema holds "epoch".
 }
 ```
 
-La déduction échoue, avec un avertissement, si la méthode construit le JSON autrement ou si ses
-`return` encodent des types différents.
+The deduction fails, with a warning, if the method builds the JSON in another way or if its `return`
+statements encode different types.
 
-Avec un receveur pointeur (`func (h *History) MarshalJSON`), `encoding/json` n'appelle pas la méthode
-pour une valeur non adressable (`json.Marshal(h)`, valeur d'une map). Le schéma suppose qu'elle est
-appelée, et un avertissement le rappelle. Un receveur valeur évite ce piège.
+With a pointer receiver (`func (h *History) MarshalJSON`), `encoding/json` does not call the method for
+a non addressable value (`json.Marshal(h)`, value of a map). The schema assumes that it is called, and a
+warning is a reminder of it. A value receiver avoids this trap.
 
-## Tags `validate`
+## `validate` tags
 
-Les tags de [go-playground/validator](https://github.com/go-playground/validator) deviennent des
-contraintes Zod.
+The tags of [go-playground/validator](https://github.com/go-playground/validator) become Zod
+constraints.
 
-| Règle | Zod |
+| Rule | Zod |
 |---|---|
-| `required` | champ obligatoire et non nul ; `""`, `0` et `false` refusés (sauf pour un pointeur) |
-| `omitempty`, `omitzero`, `omitnil` | la valeur vide est acceptée sans les autres contraintes |
-| `min`, `max`, `len`, `gt`, `gte`, `lt`, `lte`, `eq`, `ne` | longueur, taille ou valeur (`time.Duration` : `1s`, `5m`) |
+| `required` | mandatory and non null field; `""`, `0` and `false` refused (except for a pointer) |
+| `omitempty`, `omitzero`, `omitnil` | the empty value is accepted without the other constraints |
+| `min`, `max`, `len`, `gt`, `gte`, `lt`, `lte`, `eq`, `ne` | length, size or value (`time.Duration`: `1s`, `5m`) |
 | `oneof` | `z.enum()`, `z.literal()` |
-| `email`, `url`, `http_url`, `uuid`, `uuid4`, `ulid`, `jwt`, `base64`, `base64url` | format Zod |
-| `ip`, `ipv4`, `ipv6`, `cidr`, `cidrv4`, `cidrv6`, `datetime` (RFC 3339 ou `2006-01-02`) | format Zod |
-| `alpha`, `alphanum`, `numeric`, `number`, `hexadecimal`, `hexcolor`, `ascii`, `printascii`, `e164` | expression régulière de `validator` |
-| `startswith`, `endswith`, `contains`, `excludes`, `lowercase`, `uppercase`, `unique` | contrainte équivalente |
-| `dive`, `keys`, `endkeys` | contraintes sur les éléments et les clés |
-| `a\|b` | `z.union()`, pour des formats de chaîne |
+| `email`, `url`, `http_url`, `uuid`, `uuid4`, `ulid`, `jwt`, `base64`, `base64url` | Zod format |
+| `ip`, `ipv4`, `ipv6`, `cidr`, `cidrv4`, `cidrv6`, `datetime` (RFC 3339 or `2006-01-02`) | Zod format |
+| `alpha`, `alphanum`, `numeric`, `number`, `hexadecimal`, `hexcolor`, `ascii`, `printascii`, `e164` | regular expression of `validator` |
+| `startswith`, `endswith`, `contains`, `excludes`, `lowercase`, `uppercase`, `unique` | equivalent constraint |
+| `dive`, `keys`, `endkeys` | constraints on elements and keys |
+| `a\|b` | `z.union()`, for string formats |
 
-L'option `--no-validate` ignore ces tags : les schémas décrivent alors seulement le JSON produit par Go.
-Elle convient aux réponses d'API, qui peuvent contenir des valeurs que la validation refuse (`""` ou `0`
-sur un champ `required`). Les types enum restent limités à leurs constantes.
+The `--no-validate` option ignores these tags: the schemas then only describe the JSON written by Go.
+It suits API responses, which may hold values that validation refuses (`""` or `0` in a `required`
+field). Enum types remain limited to their constants.
 
-Les autres règles (comparaisons entre champs comme `eqfield`, `required_if`, règles personnalisées, etc.)
-sont ignorées avec un avertissement.
+The other rules (comparisons between fields such as `eqfield`, `required_if`, custom rules, etc.) are
+ignored with a warning.
 
-Écarts connus avec `validator` :
+Known differences with `validator`:
 
-- une adresse e-mail accentuée (`é@exemple.fr`) est acceptée par `validator`, refusée par Zod ;
-- `z.url()` accepte quelques URL mal formées (`http:/a`) que `validator` refuse ;
-- `min` et `max` comptent en JavaScript des unités UTF-16 : un emoji vaut 2, contre 1 en Go ;
-- un type enum refuse toute valeur hors de ses constantes, même sans règle `oneof`.
+- an email address with accented letters (`é@exemple.fr`) is accepted by `validator`, refused by Zod;
+- `z.url()` accepts some malformed URLs (`http:/a`) which `validator` refuses;
+- in JavaScript, `min` and `max` count UTF-16 units: an emoji counts for 2, against 1 in Go;
+- an enum type refuses any value outside its constants, even without a `oneof` rule.
 
-## Limites connues
+## Known limitations
 
-- **Valeur zéro des enums** : un champ non renseigné vaut `""` ou `0` en Go. S'il n'existe pas de
-  constante pour cette valeur, le schéma la refuse.
-- **Grands entiers** : `z.int()` refuse les valeurs au-delà de 2^53, que JavaScript ne représente pas
-  exactement.
-- **Drapeaux binaires** : une combinaison de constantes (`FlagA | FlagB`) est refusée.
-- **Imports** : ils sont écrits sans extension (`./common`), ce qui convient à un bundler
-  (`"moduleResolution": "bundler"`), mais pas à Node en ESM (`nodenext`).
+- **Zero value of enums**: a field which is not set holds `""` or `0` in Go. If there is no constant for
+  this value, the schema refuses it.
+- **Large integers**: `z.int()` refuses values beyond 2^53, which JavaScript does not represent exactly.
+- **Bit flags**: a combination of constants (`FlagA | FlagB`) is refused.
+- **Imports**: they are written without extension (`./common`), which suits a bundler
+  (`"moduleResolution": "bundler"`), but not Node in ESM mode (`nodenext`).
 
-## Développement
+## Development
 
 ```sh
 go test ./...
 golangci-lint run ./...
 ```
 
-Le module d'essai est dans `testdata/fixture`, la sortie attendue dans `testdata/golden`. Après un
-changement volontaire de la sortie :
+The test module is in `testdata/fixture`, and the expected output in `testdata/golden`. After a
+deliberate change of the output:
 
 ```sh
 go test ./internal/generator -update
