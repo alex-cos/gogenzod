@@ -18,6 +18,7 @@ d'import Go. Plusieurs packages peuvent être donnés.
 | `-o`, `--output` | dossier des fichiers générés | obligatoire |
 | `--ts` | version de TypeScript visée (seule la 6 est acceptée) | `6` |
 | `-x`, `--exclude` | types à ne pas générer | aucun |
+| `--no-validate` | ignorer les tags `validate` | désactivé |
 
 ## Exclure des types
 
@@ -120,6 +121,10 @@ contraintes Zod.
 | `startswith`, `endswith`, `contains`, `excludes`, `lowercase`, `uppercase`, `unique` | contrainte équivalente |
 | `dive`, `keys`, `endkeys` | contraintes sur les éléments et les clés |
 | `a\|b` | `z.union()`, pour des formats de chaîne |
+
+L'option `--no-validate` ignore ces tags : les schémas décrivent alors seulement le JSON produit par Go.
+Elle convient aux réponses d'API, qui peuvent contenir des valeurs que la validation refuse (`""` ou `0`
+sur un champ `required`). Les types enum restent limités à leurs constantes.
 
 Les autres règles (comparaisons entre champs comme `eqfield`, `required_if`, règles personnalisées, etc.)
 sont ignorées avec un avertissement.

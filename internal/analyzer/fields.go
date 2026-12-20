@@ -77,7 +77,8 @@ func (a *analyzer) field(f *jsonField, where string) (model.Field, bool) {
 	}
 
 	// A value which validation refuses when missing is not optional.
-	if f.rules != "" && f.rules != "-" && a.constrain(res.Type, f.v.Type(), parseRules(f.rules), where) && !f.viaPtr {
+	validated := !a.noValidate && f.rules != "" && f.rules != "-"
+	if validated && a.constrain(res.Type, f.v.Type(), parseRules(f.rules), where) && !f.viaPtr {
 		res.Optional = false
 	}
 	return res, true

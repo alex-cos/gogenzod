@@ -14,7 +14,9 @@ import (
 func TestAnalyzeExclude(t *testing.T) {
 	t.Parallel()
 	res, err := analyzer.Analyze(t.Context(), fixture, []string{"./api"},
-		"Base", "money.Currency", "example.com/fixture/api.Sta*", "common.Page", "Hook", "Missing")
+		analyzer.Options{Exclude: []string{
+			"Base", "money.Currency", "example.com/fixture/api.Sta*", "common.Page", "Hook", "Missing",
+		}})
 	require.NoError(t, err)
 
 	decls := map[string]*model.Decl{}
@@ -40,7 +42,7 @@ func TestAnalyzeExclude(t *testing.T) {
 
 func TestAnalyzeExcludeInvalidPattern(t *testing.T) {
 	t.Parallel()
-	_, err := analyzer.Analyze(t.Context(), fixture, []string{"./api"}, "[")
+	_, err := analyzer.Analyze(t.Context(), fixture, []string{"./api"}, analyzer.Options{Exclude: []string{"["}})
 
 	assert.ErrorContains(t, err, "invalid exclusion pattern")
 }

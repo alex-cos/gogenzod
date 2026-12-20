@@ -22,7 +22,7 @@ const golden = "../../testdata/golden"
 
 func TestGenerateGolden(t *testing.T) {
 	t.Parallel()
-	res, err := analyzer.Analyze(t.Context(), "../../testdata/fixture", []string{"./api"})
+	res, err := analyzer.Analyze(t.Context(), "../../testdata/fixture", []string{"./api"}, analyzer.Options{})
 	require.NoError(t, err)
 
 	out, err := generator.Generate(res.Decls, generator.TS6)

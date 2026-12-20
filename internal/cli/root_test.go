@@ -69,3 +69,16 @@ func TestCommandExclude(t *testing.T) {
 	assert.Contains(t, string(content), "status: z.unknown(),")
 	assert.NoFileExists(t, filepath.Join(dir, "money.ts"))
 }
+
+func TestCommandNoValidate(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+
+	out, err := execute(t.Context(), "--output", dir, "--no-validate", api)
+
+	require.NoError(t, err, out)
+	content, err := os.ReadFile(filepath.Join(dir, "api.ts"))
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "email: z.string(),")
+	assert.NotContains(t, string(content), "z.email()")
+}

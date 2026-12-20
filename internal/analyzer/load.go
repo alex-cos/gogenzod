@@ -27,15 +27,21 @@ const maxLoadErrors = 10
 // packageIndex holds packages by import path.
 type packageIndex map[string]*packages.Package
 
+// Options tune an analysis.
+type Options struct {
+	// Exclude lists patterns of types which are not generated: the values of these types
+	// are described as unknown.
+	Exclude []string
+	// NoValidate ignores the "validate" tags: only the JSON form of the types is described.
+	NoValidate bool
+}
+
 // Analyze loads the packages matching the patterns and describes their exported structs.
 //
 // A pattern is either a directory ("./api", "./api/...") or a Go import path.
 // Relative paths and import paths are resolved from dir.
-//
-// The types matching one of the exclude patterns are not generated: the values of these types
-// are described as unknown.
-func Analyze(ctx context.Context, dir string, patterns []string, exclude ...string) (*Result, error) {
-	excluded, err := newExclusions(exclude)
+func Analyze(ctx context.Context, dir string, patterns []string, opts Options) (*Result, error) {
+	excluded, err := newExclusions(opts.Exclude)
 	if err != nil {
 		return nil, err
 	}
@@ -46,6 +52,7 @@ func Analyze(ctx context.Context, dir string, patterns []string, exclude ...stri
 
 	a := newAnalyzer(all)
 	a.excluded = excluded
+	a.noValidate = opts.NoValidate
 	for _, pkg := range roots {
 		a.addPackage(pkg)
 	}

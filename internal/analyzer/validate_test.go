@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/alex-cos/gogenzod/internal/analyzer"
 	"github.com/alex-cos/gogenzod/internal/model"
 )
 
@@ -64,4 +66,23 @@ func TestValidateWarnings(t *testing.T) {
 	assert.Contains(t, all, `Signup.Confirm: validate rule "eqfield=Password" is not translated`)
 	assert.Contains(t, all, `Signup.Custom: validate rule "is-cool" is not translated`)
 	assert.NotContains(t, all, "Signup.Skipped")
+}
+
+func TestValidateDisabled(t *testing.T) {
+	t.Parallel()
+	res, err := analyzer.Analyze(t.Context(), fixture, []string{"./api"}, analyzer.Options{NoValidate: true})
+	require.NoError(t, err)
+
+	decls := map[string]*model.Decl{}
+	for _, d := range res.Decls {
+		decls[d.Name] = d
+	}
+	signup := fields(decls["Signup"])
+
+	assert.Equal(t, &model.Type{Kind: model.String}, signup["email"].Type)
+	assert.True(t, signup["nick"].Optional, "the omitempty of json applies")
+	assert.True(t, signup["score"].Type.Nullable, "a pointer may be nil")
+	assert.True(t, signup["roles"].Type.Nullable, "a slice may be nil")
+	assert.Equal(t, model.Ref, signup["color"].Type.Kind)
+	assert.NotContains(t, strings.Join(res.Warnings, "\n"), "validate rule")
 }

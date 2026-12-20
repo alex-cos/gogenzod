@@ -36,6 +36,8 @@ type analyzer struct {
 	warnings map[string]bool
 	inlining map[types.Type]bool // Local types and marshalers being described, to end recursions.
 	excluded *exclusions
+
+	noValidate bool
 }
 
 func newAnalyzer(pkgs map[string]*packages.Package) *analyzer {

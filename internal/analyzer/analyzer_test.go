@@ -15,7 +15,7 @@ const fixture = "../../testdata/fixture"
 
 func analyze(t *testing.T) (map[string]*model.Decl, []string) {
 	t.Helper()
-	res, err := analyzer.Analyze(t.Context(), fixture, []string{"./api"})
+	res, err := analyzer.Analyze(t.Context(), fixture, []string{"./api"}, analyzer.Options{})
 	require.NoError(t, err)
 
 	decls := map[string]*model.Decl{}
@@ -110,7 +110,7 @@ func TestAnalyzeErrors(t *testing.T) {
 	for name, pattern := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := analyzer.Analyze(t.Context(), fixture, []string{pattern})
+			_, err := analyzer.Analyze(t.Context(), fixture, []string{pattern}, analyzer.Options{})
 			assert.Error(t, err)
 		})
 	}

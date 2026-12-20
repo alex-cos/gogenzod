@@ -14,7 +14,7 @@ import (
 // New returns the root command.
 func New(version string) *cobra.Command {
 	var output, tsVersion string
-	var exclude []string
+	var opts analyzer.Options
 
 	cmd := &cobra.Command{
 		Use:   "gogenzod [flags] <package>...",
@@ -28,21 +28,23 @@ func New(version string) *cobra.Command {
 		Args:         cobra.MinimumNArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return run(cmd, args, output, tsVersion, exclude)
+			return run(cmd, args, output, tsVersion, opts)
 		},
 	}
 	cmd.Flags().StringVarP(&output, "output", "o", "", "directory of the generated files (required)")
 	cmd.Flags().StringVar(&tsVersion, "ts", "6", "targeted TypeScript version")
-	cmd.Flags().StringSliceVarP(&exclude, "exclude", "x", nil,
+	cmd.Flags().StringSliceVarP(&opts.Exclude, "exclude", "x", nil,
 		"types not to generate: Name, package.Name or import/path.Name, with * wildcards\n"+
 			"(comma separated, repeatable)")
+	cmd.Flags().BoolVar(&opts.NoValidate, "no-validate", false,
+		"ignore the validate tags: the schemas only describe the JSON written by Go")
 	if err := cmd.MarkFlagRequired("output"); err != nil {
 		panic(err) // The flag is declared above.
 	}
 	return cmd
 }
 
-func run(cmd *cobra.Command, patterns []string, output, tsVersion string, exclude []string) error {
+func run(cmd *cobra.Command, patterns []string, output, tsVersion string, opts analyzer.Options) error {
 	version, err := generator.ParseTSVersion(tsVersion)
 	if err != nil {
 		return err
@@ -52,7 +54,7 @@ func run(cmd *cobra.Command, patterns []string, output, tsVersion string, exclud
 		return fmt.Errorf("working directory: %w", err)
 	}
 
-	analysis, err := analyzer.Analyze(cmd.Context(), dir, patterns, exclude...)
+	analysis, err := analyzer.Analyze(cmd.Context(), dir, patterns, opts)
 	if err != nil {
 		return err
 	}
