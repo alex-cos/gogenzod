@@ -1,7 +1,6 @@
 package generator
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/alex-cos/gogenzod/internal/model"
@@ -27,6 +26,17 @@ var primitiveTypes = map[model.Kind]string{
 func (r *renderer) typeExpr(t *model.Type, from *entry, seen map[*entry]bool) string {
 	var res string
 	switch t.Kind {
+	case model.String:
+		res = primitiveTypes[t.Kind]
+		if f, ok := formats[t.Format]; ok {
+			res = f.typ
+		}
+	case model.Union:
+		members := make([]string, len(t.Alternatives))
+		for i, a := range t.Alternatives {
+			members[i] = r.typeExpr(a, from, seen)
+		}
+		res = unionType(members)
 	case model.Enum:
 		members := make([]string, len(t.Values))
 		for i, v := range t.Values {
@@ -51,6 +61,9 @@ func (r *renderer) typeExpr(t *model.Type, from *entry, seen map[*entry]bool) st
 		res = primitiveTypes[t.Kind]
 	}
 
+	if t.Zero != "" {
+		res = unionType([]string{"z.ZodLiteral<" + t.Zero + ">", res})
+	}
 	if t.Nullable && t.Kind != model.Unknown {
 		res = "z.ZodNullable<" + res + ">"
 	}
@@ -96,11 +109,4 @@ func literalList(values []string, pad string) string {
 		return values[0]
 	}
 	return list(values, pad)
-}
-
-func fixedLength(t *model.Type) string {
-	if !t.Fixed {
-		return ""
-	}
-	return ".length(" + strconv.Itoa(t.Len) + ")"
 }

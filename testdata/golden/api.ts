@@ -15,6 +15,13 @@ export function parseBase(data: unknown): Base {
   return BaseSchema.parse(data);
 }
 
+/** Color is an enum without a value for "". */
+export const ColorSchema = z.enum(["red", "blue"]);
+export type Color = z.infer<typeof ColorSchema>;
+export function parseColor(data: unknown): Color {
+  return ColorSchema.parse(data);
+}
+
 /** Comment and Reply reference each other. */
 export const CommentSchema = z.object({
   text: z.string(),
@@ -67,6 +74,15 @@ export const HookSchema = z.object({
 export type Hook = z.infer<typeof HookSchema>;
 export function parseHook(data: unknown): Hook {
   return HookSchema.parse(data);
+}
+
+/** Location is nested in Signup. */
+export const LocationSchema = z.object({
+  city: z.string().min(1),
+});
+export type Location = z.infer<typeof LocationSchema>;
+export function parseLocation(data: unknown): Location {
+  return LocationSchema.parse(data);
 }
 
 /** Node is a recursive type, through a named slice and a map. */
@@ -151,6 +167,60 @@ export const SearchSchema = z.object({
 export type Search = z.infer<typeof SearchSchema>;
 export function parseSearch(data: unknown): Search {
   return SearchSchema.parse(data);
+}
+
+/** Tags is a named list. */
+export const TagsSchema = z.array(z.string());
+export type Tags = z.infer<typeof TagsSchema>;
+export function parseTags(data: unknown): Tags {
+  return TagsSchema.parse(data);
+}
+
+/** Signup holds validate tags. */
+export const SignupSchema = z.object({
+  email: z.email(),
+  backup: z.union([z.literal(""), z.email().max(40)]),
+  name: z.string().min(2).max(20),
+  nick: z.string().min(1),
+  code: z.string().length(4).regex(/^[a-zA-Z0-9]+$/),
+  site: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
+  link: z.union([z.literal(""), z.url()]),
+  id: z.guid(),
+  host: z.union([z.ipv4(), z.ipv6()]),
+  paint: z.union([z.string().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/), z.string().regex(/^[a-zA-Z]+$/)]),
+  kind: z.enum(["user", "admin", "super admin"]),
+  slug: z.string().min(1).lowercase().startsWith("u-").refine((v) => !v.includes(" ")),
+  not_root: z.string().refine((v: unknown) => v !== "root"),
+  day: z.iso.date(),
+  color: ColorSchema,
+  accent: z.union([z.literal(""), ColorSchema]),
+  age: z.int().min(18).lt(130),
+  count: z.int().refine((v: unknown) => v !== 0),
+  rating: z.union([z.literal(0), z.number().gt(0).max(5)]),
+  level: z.literal([1, 2]),
+  port: z.literal([80, 443]),
+  delay: z.int().min(1000000000).max(60000000000),
+  accepted: z.literal(true),
+  phone: z.string().regex(/^\+?[1-9]\d{7,14}$/).nullable(),
+  score: z.int().max(10),
+  roles: z.array(z.enum(["a", "b", "c"])).min(1).refine((v) => new Set(v).size === v.length),
+  emails: z.array(z.email()).max(2).nullable(),
+  labels: z.array(z.string().min(2)).nullable(),
+  limited: TagsSchema.check(z.maxLength(1)).nullable(),
+  meta: z.record(z.string().regex(/^[a-zA-Z]+$/), z.string().min(1)).refine((v) => Object.keys(v).length >= 1),
+  address: LocationSchema,
+  previous: z.array(LocationSchema).nullable(),
+  get aliases(): z.ZodNullable<z.ZodRecord<z.ZodEmail, typeof SignupSchema>> {
+    return z.record(z.email(), SignupSchema).nullable();
+  },
+  password: z.string().min(8),
+  confirm: z.string(),
+  custom: z.string(),
+  skipped: z.string(),
+});
+export type Signup = z.infer<typeof SignupSchema>;
+export function parseSignup(data: unknown): Signup {
+  return SignupSchema.parse(data);
 }
 
 /** Status is the state of a user. */

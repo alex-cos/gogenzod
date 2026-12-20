@@ -85,6 +85,34 @@ Avec un receveur pointeur (`func (h *History) MarshalJSON`), `encoding/json` n'a
 pour une valeur non adressable (`json.Marshal(h)`, valeur d'une map). Le schéma suppose qu'elle est
 appelée, et un avertissement le rappelle. Un receveur valeur évite ce piège.
 
+## Tags `validate`
+
+Les tags de [go-playground/validator](https://github.com/go-playground/validator) deviennent des
+contraintes Zod.
+
+| Règle | Zod |
+|---|---|
+| `required` | champ obligatoire et non nul ; `""`, `0` et `false` refusés (sauf pour un pointeur) |
+| `omitempty`, `omitzero`, `omitnil` | la valeur vide est acceptée sans les autres contraintes |
+| `min`, `max`, `len`, `gt`, `gte`, `lt`, `lte`, `eq`, `ne` | longueur, taille ou valeur (`time.Duration` : `1s`, `5m`) |
+| `oneof` | `z.enum()`, `z.literal()` |
+| `email`, `url`, `http_url`, `uuid`, `uuid4`, `ulid`, `jwt`, `base64`, `base64url` | format Zod |
+| `ip`, `ipv4`, `ipv6`, `cidr`, `cidrv4`, `cidrv6`, `datetime` (RFC 3339 ou `2006-01-02`) | format Zod |
+| `alpha`, `alphanum`, `numeric`, `number`, `hexadecimal`, `hexcolor`, `ascii`, `printascii`, `e164` | expression régulière de `validator` |
+| `startswith`, `endswith`, `contains`, `excludes`, `lowercase`, `uppercase`, `unique` | contrainte équivalente |
+| `dive`, `keys`, `endkeys` | contraintes sur les éléments et les clés |
+| `a\|b` | `z.union()`, pour des formats de chaîne |
+
+Les autres règles (comparaisons entre champs comme `eqfield`, `required_if`, règles personnalisées, etc.)
+sont ignorées avec un avertissement.
+
+Écarts connus avec `validator` :
+
+- une adresse e-mail accentuée (`é@exemple.fr`) est acceptée par `validator`, refusée par Zod ;
+- `z.url()` accepte quelques URL mal formées (`http:/a`) que `validator` refuse ;
+- `min` et `max` comptent en JavaScript des unités UTF-16 : un emoji vaut 2, contre 1 en Go ;
+- un type enum refuse toute valeur hors de ses constantes, même sans règle `oneof`.
+
 ## Limites connues
 
 - **Valeur zéro des enums** : un champ non renseigné vaut `""` ou `0` en Go. S'il n'existe pas de
@@ -94,7 +122,6 @@ appelée, et un avertissement le rappelle. Un receveur valeur évite ce piège.
 - **Drapeaux binaires** : une combinaison de constantes (`FlagA | FlagB`) est refusée.
 - **Imports** : ils sont écrits sans extension (`./common`), ce qui convient à un bundler
   (`"moduleResolution": "bundler"`), mais pas à Node en ESM (`nodenext`).
-- Les tags `validate` ne sont pas encore traduits.
 
 ## Développement
 

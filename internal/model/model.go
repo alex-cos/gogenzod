@@ -21,7 +21,38 @@ const (
 	Record               // map of Key to Elem
 	Object               // struct with Fields
 	Ref                  // reference to a Decl
+	Union                // one of Alternatives
 )
+
+// Op is a constraint on a value.
+type Op int
+
+// Supported constraints.
+const (
+	MinLen     Op = iota // length or size at least Value
+	MaxLen               // length or size at most Value
+	Len                  // length or size of Value
+	NotLen               // length or size other than Value
+	Min                  // number at least Value
+	Max                  // number at most Value
+	Gt                   // number greater than Value
+	Lt                   // number lower than Value
+	NotEqual             // other than Value
+	StartsWith           // string beginning with Value
+	EndsWith             // string ending with Value
+	Includes             // string containing Value
+	Excludes             // string without Value
+	Lowercase            // string without upper case letter
+	Uppercase            // string without lower case letter
+	Matches              // string matching the regular expression Value
+	Unique               // list without duplicate
+)
+
+// Check is a constraint and its parameter.
+type Check struct {
+	Op    Op
+	Value string
+}
 
 // Type is the shape of a value.
 type Type struct {
@@ -31,9 +62,14 @@ type Type struct {
 	Key      *Type    // Record.
 	Len      int      // Array of fixed length, when Fixed is true.
 	Fixed    bool     // Array.
-	Values   []string // Enum (raw strings) and Literal (number literals).
+	Values   []string // Enum (raw strings) and Literal (number and boolean literals).
 	Fields   []Field  // Object.
 	Ref      string   // Ref: the ID of the target Decl.
+
+	Format       string  // String: a format such as "email".
+	Checks       []Check // Constraints, all of which apply.
+	Zero         string  // Literal also accepted, whatever the constraints.
+	Alternatives []*Type // Union.
 }
 
 // Field is a property of an object.
@@ -63,6 +99,9 @@ func (t *Type) Walk(visit func(*Type)) {
 	visit(t)
 	t.Key.Walk(visit)
 	t.Elem.Walk(visit)
+	for _, a := range t.Alternatives {
+		a.Walk(visit)
+	}
 	for i := range t.Fields {
 		t.Fields[i].Type.Walk(visit)
 	}

@@ -114,6 +114,17 @@ func (r *renderer) file(order []*entry) []byte {
 func (r *renderer) expr(t *model.Type, from *entry, pad string, lazy bool) string {
 	var res string
 	switch t.Kind {
+	case model.String:
+		res = primitives[t.Kind]
+		if f, ok := formats[t.Format]; ok {
+			res = f.expr
+		}
+	case model.Union:
+		members := make([]string, len(t.Alternatives))
+		for i, a := range t.Alternatives {
+			members[i] = r.expr(a, from, pad, lazy)
+		}
+		res = union(members)
 	case model.Enum:
 		values := make([]string, len(t.Values))
 		for i, v := range t.Values {
@@ -134,6 +145,13 @@ func (r *renderer) expr(t *model.Type, from *entry, pad string, lazy bool) strin
 		res = primitives[t.Kind]
 	}
 
+	// An impossible recursion is replaced by z.unknown(), which takes no constraint.
+	if res != primitives[model.Unknown] {
+		res += r.checks(t)
+	}
+	if t.Zero != "" {
+		res = union([]string{"z.literal(" + t.Zero + ")", res})
+	}
 	if t.Nullable && t.Kind != model.Unknown {
 		res += ".nullable()"
 	}
@@ -160,7 +178,7 @@ func (r *renderer) ref(target, from *entry, lazy bool) string {
 // isPartial reports whether a record is keyed by an enum: z.record would then require every key,
 // while a Go map may hold only some of them.
 func (r *renderer) isPartial(t *model.Type) bool {
-	return t.Key.Kind == model.Ref && r.plan.entries[t.Key.Ref].decl.Type.Kind == model.Enum
+	return r.kindOf(t.Key) == model.Enum
 }
 
 func (r *renderer) record(t *model.Type, from *entry, pad string, lazy bool) string {
@@ -211,7 +229,7 @@ func (r *renderer) needsGetter(t *model.Type, from *entry) bool {
 	case t.Kind == model.Ref:
 		return from.deferred(r.plan.entries[t.Ref])
 	default:
-		return r.needsGetter(t.Key, from) || r.needsGetter(t.Elem, from)
+		return r.needsGetter(t.Key, from) || r.needsGetter(t.Elem, from) // Unions only hold strings.
 	}
 }
 

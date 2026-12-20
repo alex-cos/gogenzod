@@ -18,6 +18,7 @@ type jsonField struct {
 	tagged  bool
 	index   []int // Path of the field through embedded structs.
 	viaPtr  bool  // Reached through an embedded pointer, which may be nil.
+	rules   string
 }
 
 type embedded struct {
@@ -73,6 +74,11 @@ func (a *analyzer) field(f *jsonField, where string) (model.Field, bool) {
 		default:
 			res.Type.Nullable = false
 		}
+	}
+
+	// A value which validation refuses when missing is not optional.
+	if f.rules != "" && f.rules != "-" && a.constrain(res.Type, f.v.Type(), parseRules(f.rules), where) && !f.viaPtr {
+		res.Optional = false
 	}
 	return res, true
 }
@@ -169,6 +175,7 @@ func scanStruct(e embedded) ([]*jsonField, []embedded) {
 			tagged:  name != "",
 			index:   index,
 			viaPtr:  e.viaPtr,
+			rules:   reflect.StructTag(e.st.Tag(i)).Get("validate"),
 		}
 		if f.name == "" {
 			f.name = v.Name()
