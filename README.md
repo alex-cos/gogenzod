@@ -15,10 +15,34 @@ d'import Go. Plusieurs packages peuvent être donnés.
 
 | Option | Rôle | Défaut |
 |---|---|---|
-| `-o`, `--output` | dossier des fichiers générés | obligatoire |
+| `-c`, `--config` | fichier de configuration | `gogenzod.yaml`, s'il existe |
+| `-o`, `--output` | dossier des fichiers générés | obligatoire (option ou fichier) |
 | `--ts` | version de TypeScript visée (seule la 6 est acceptée) | `6` |
 | `-x`, `--exclude` | types à ne pas générer | aucun |
 | `--no-validate` | ignorer les tags `validate` | désactivé |
+
+## Fichier de configuration
+
+Les réglages peuvent être écrits dans `gogenzod.yaml`. La commande `gogenzod`, sans argument, le lit
+alors dans le dossier courant ; `--config` désigne un autre fichier.
+
+```yaml
+# gogenzod.yaml
+packages:
+  - ./api/...
+output: ./ts/types
+ts: 6
+exclude:
+  - History
+  - "*DTO"
+no-validate: false
+```
+
+- Les chemins relatifs du fichier partent de **son** dossier, ceux de la ligne de commande du dossier courant.
+- La ligne de commande a priorité : des packages en argument ou une option remplacent la valeur du
+  fichier. `--exclude` remplace toute la liste, et `--no-validate=false` annule `no-validate: true`.
+- Une clé inconnue est une erreur, pour qu'une faute de frappe ne passe pas inaperçue.
+- En YAML, un motif qui commence par `*` doit être entre guillemets.
 
 ## Exclure des types
 
