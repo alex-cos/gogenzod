@@ -1,5 +1,11 @@
 # gogenzod
 
+[![Go Version](https://img.shields.io/badge/Go-1.26%2B-blue)](https://go.dev/)
+[![Test Status](https://github.com/alex-cos/gogenzod/actions/workflows/test.yml/badge.svg)](https://github.com/alex-cos/gogenzod/actions/workflows/test.yml)
+[![Codecov](https://codecov.io/gh/alex-cos/gogenzod/branch/main/graph/badge.svg)](https://codecov.io/gh/alex-cos/gogenzod)
+[![Lint Status](https://github.com/alex-cos/gogenzod/actions/workflows/lint.yml/badge.svg)](https://github.com/alex-cos/gogenzod/actions/workflows/lint.yml)
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
 `gogenzod` generates [Zod 4](https://zod.dev) schemas in TypeScript from the `struct` types of a Go package.
 The analysis is static (`go/packages` and `go/types`): the analyzed code is never executed.
 
@@ -14,7 +20,7 @@ A package is designated by a directory (`./api`, or `./api/...` to include its s
 import path. Several packages can be given.
 
 | Option | Purpose | Default |
-|---|---|---|
+| --- | --- | --- |
 | `-c`, `--config` | configuration file | `gogenzod.yaml`, if present |
 | `-o`, `--output` | directory of the generated files | required (option or file) |
 | `--ts` | targeted TypeScript version (only 6 is accepted) | `6` |
@@ -118,7 +124,7 @@ The schemas describe the JSON written by `encoding/json` (`json` tags, `omitempt
 `string`, embedded structs).
 
 | Go | Zod 4 |
-|---|---|
+| --- | --- |
 | `string`, `bool`, `float*` | `z.string()`, `z.boolean()`, `z.number()` |
 | `int*`, `uint*` | `z.int()`, `z.int().nonnegative()` |
 | pointer | `.nullable()` |
@@ -143,10 +149,10 @@ The form of the JSON is read from the code of the method: it is the type of the 
 
 ```go
 func (h History) MarshalJSON() ([]byte, error) {
-	tmp := struct {
-		Epoch int64 `json:"epoch"`
-	}{Epoch: h.At.Unix()}
-	return json.Marshal(tmp) // The schema holds "epoch".
+  tmp := struct {
+    Epoch int64 `json:"epoch"`
+  }{Epoch: h.At.Unix()}
+  return json.Marshal(tmp) // The schema holds "epoch".
 }
 ```
 
@@ -163,7 +169,7 @@ The tags of [go-playground/validator](https://github.com/go-playground/validator
 constraints.
 
 | Rule | Zod |
-|---|---|
+| --- | --- |
 | `required` | mandatory and non null field; `""`, `0` and `false` refused (except for a pointer) |
 | `omitempty`, `omitzero`, `omitnil` | the empty value is accepted without the other constraints |
 | `min`, `max`, `len`, `gt`, `gte`, `lt`, `lte`, `eq`, `ne` | length, size or value (`time.Duration`: `1s`, `5m`) |
